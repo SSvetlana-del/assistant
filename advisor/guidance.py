@@ -99,7 +99,7 @@ def mentioned_courses(text, courses):
         ds=directions(text)
         return ids or [cid for cid,c in courses.items() if c['direction'] in ds]
     advanced=bool(re.search(r'продвин|мидл|middle',value))
-    beginner=bool(re.search(r'начинающ|с нуля|базовый|нович',value))
+    beginner=bool(re.search(r'начинающ|\bначинаю\b|с нуля|базовый|нович',value))
     if advanced:
         mapping={'system':'system-middle','project':'project-middle','product':'product-pro','design':'design-pro'}
         ids=[mapping.get(cid,cid) for cid in ids]
@@ -120,7 +120,7 @@ def preferences(history):
         if ds and ds!=result.get('directions'):
             result={'directions':ds}  # A new field of study starts a new selection context.
         if is_comparison(text) or is_program(text):continue
-        if re.search(r'начинающ|(?<!не )нович|без опыта|нет (?:практического )?опыта|с нуля',text):result['level']='Начальный'
+        if re.search(r'начинающ|\bначинаю\b|(?<!не )нович|без опыта|нет (?:практического )?опыта|с нуля',text):result['level']='Начальный'
         elif re.search(r'продвин|мидл|опытн|с опытом|есть (?:практический |базовый )?опыт|работаю дизайнер|не нович|опыт.{0,10}[1-9]\s*(?:год|лет)',text):result['level']='Продвинутый'
         hours=re.search(r'(?:до\s*)?(\d+)(?:\s*[-–]\s*(\d+))?\s*(?:час|ч\b)',text)
         if hours:result['hours']=int(hours.group(2) or hours.group(1))

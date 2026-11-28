@@ -100,7 +100,7 @@ class Advisor:
         elif is_selection(text):local='selection'
         elif is_program(text):local='general'
         elif enrollment_consent(text,state['history'][:-1]):local='enroll'
-        elif re.search(r'подоб|подбор|сравн|порекоменд|посовет|начинающ|нович|начальный|продвин|опыт|исследован|интервью|пользовател|юзабилити|потребност|макет|прототип|интерфейс|figma|метрик|конверси|продуктов.*подход|несколько часов|\d+\s*(?:час|ч\b)|бюджет|при чем|при чём',text,re.I):local='selection'
+        elif re.search(r'подоб|подбор|сравн|порекоменд|посовет|начинающ|\bначинаю\b|нович|начальный|продвин|опыт|исследован|интервью|пользовател|юзабилити|потребност|макет|прототип|интерфейс|figma|метрик|конверси|продуктов.*подход|несколько часов|\d+\s*(?:час|ч\b)|бюджет|при чем|при чём',text,re.I):local='selection'
         if local:return {'route':local,'course_ids':known,'error':False}
         try:
             instruction = ('Ты классификатор запросов об IT-курсах. price: цена, скидки, рассрочка; '

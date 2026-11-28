@@ -143,3 +143,22 @@ def test_reported_legacy_history_can_continue_without_reset():
               'course_ids':['design','design-pro','ux']}
     state=make().reply('хочу сравнить программы, чтобы понять какая подходит лучше',previous)
     assert state['route']=='comparison' and '| Критерий |' in content(state)
+
+
+@pytest.mark.parametrize('text', ['начинаю', 'только начинаю', 'Я только начинаю'])
+def test_beginner_reply_after_qa_comparison_selects_course_without_repeating(tmp_path, text):
+    advisor = make()
+    service = ChatService(advisor, Store(tmp_path / 'beginner.sqlite3'))
+    service.turn('one', 'Хочу сравнить программы')
+    compared = service.turn('one', 'тестирование')
+    assert '| Критерий |' in content(compared)
+    selected = service.turn('one', text)
+    assert selected['course_ids'] == ['qa']
+    assert '| Критерий |' not in content(selected)
+    assert 'Какой у вас уровень' not in content(selected)
+    assert 'Хотите записаться?' in content(selected)
+    assert not selected['booking']
+    booking = service.turn('one', 'хочу')
+    assert booking['booking']['course_id'] == 'qa'
+    assert booking['booking']['stage'] == 'date'
+    assert not advisor.model.calls
