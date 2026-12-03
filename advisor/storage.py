@@ -51,6 +51,22 @@ class Store:
             self.query(db, 'INSERT INTO sessions VALUES (?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state',
                        (sid, json.dumps(state, ensure_ascii=False)))
 
+    def daily_usage(self, visitor, day):
+        return self.load(f'quota:{visitor}:{day}').get('used', 0)
+
+    def change_daily_usage(self, visitor, day, limit, delta=1):
+        key = f'quota:{visitor}:{day}'
+        with self.connect() as db:
+            self.lock_write(db, key)
+            row = self.query(db, 'SELECT state FROM sessions WHERE id=?', (key,)).fetchone()
+            used = json.loads(row['state']).get('used', 0) if row else 0
+            if delta > 0 and used >= limit:
+                return False
+            state = json.dumps({'used': max(0, used + delta)})
+            self.query(db, 'INSERT INTO sessions VALUES (?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state',
+                       (key, state))
+        return True
+
     def draft(self, sid, payload):
         token = secrets.token_urlsafe(32)
         with self.connect() as db:

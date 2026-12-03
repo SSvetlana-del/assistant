@@ -12,6 +12,7 @@ from starlette.middleware import Middleware
 from advisor.web_language import RussianHTMLMiddleware
 from advisor.engine import Advisor
 from advisor.storage import create_store
+from advisor.usage import browser_context, limited_turn, usage_text
 from advisor.catalog import start_date_text, price_text
 from advisor.booking import ChatService, dates
 from advisor.replies import clean_support_reply
@@ -55,16 +56,18 @@ def view(saved):
 
 
 def restore(value):
-    sid=session_id(value)
-    return (sid,sid,*view(service.restore(sid)),*[gr.update(interactive=True) for _ in range(5)])
+    context=browser_context(value)
+    sid=context['session']
+    visitor=context['visitor']
+    return (context,sid,visitor,*view(service.restore(sid)),usage_text(store,visitor),*[gr.update(interactive=True) for _ in range(5)])
 
 
-def answer(text,sid):
-    if not sid:raise gr.Error('Чат загружается, подождите секунду.')
+def answer(text,sid,visitor):
+    if not sid or not visitor:raise gr.Error('Чат загружается, подождите секунду.')
     text=(text or '').strip()
     if len(text)>4000:raise gr.Error('Сократите сообщение до 4000 символов.')
-    saved=service.turn(sid,text) if text else store.load(sid)
-    return view(saved)
+    saved=limited_turn(service,store,sid,visitor,text)
+    return (*view(saved),usage_text(store,visitor))
 
 
 def capture(text,history):
@@ -95,9 +98,10 @@ READY_JS = """(...args) => {
 }"""
 
 
-def reset():
-    sid=secrets.token_hex(32)
-    return (sid,sid,*view({'history':[]}), '')
+def reset(value):
+    context=browser_context(value)
+    context['session']=secrets.token_hex(32)
+    return (context,context['session'],context['visitor'],*view({'history':[]}),usage_text(store,context['visitor']), '')
 
 
 def catalog_cards(direction='Все направления',level='Любой уровень',availability='Любое время'):
@@ -133,6 +137,7 @@ def build_app():
     with gr.Blocks(title='IT Навигатор · Ваш следующий шаг в IT',analytics_enabled=False) as demo:
         browser=gr.BrowserState(None,storage_key='it-advisor-session-v1',secret=os.getenv('BROWSER_SECRET') or SECRET_FILE.read_text())
         sid=gr.State('')
+        visitor=gr.State('')
         pending=gr.State('')
         gr.HTML('<header class="brand-nav"><div class="brand"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#5757ef"/><path d="M17 29 48 16 35 48l-5-14Z" fill="#fff"/><path d="m30 34 18-18-13 32Z" fill="#d7d3ff"/></svg></span>IT Навигатор</div><nav class="nav-links" aria-label="Навигация"><a href="#workspace">Помощь с выбором</a><a href="#catalog-panel">Каталог курсов</a><span class="nav-label">ОНЛАЙН-ПЛАТФОРМА</span></nav></header>')
         gr.HTML('<section class="hero"><div><div class="eyebrow">ОБРАЗОВАНИЕ ДЛЯ ВАШЕГО СЛЕДУЮЩЕГО ШАГА</div><h1>Найдите свой <span>курс в IT.</span></h1><p>Сравните программы и обсудите обучение с AI-консультантом.</p></div><div class="hero-note"><strong>17 программ</strong>8 направлений · 2 уровня</div></section>')
@@ -142,6 +147,7 @@ def build_app():
                 chat=gr.Chatbot(value=[WELCOME],height=350,show_label=False,buttons=['copy'],elem_id='conversation',
                                 avatar_images=(None,str(ROOT/'assets/navigator.svg')),group_consecutive_messages=False)
                 progress=gr.HTML('',elem_id='progress')
+                usage=gr.Markdown('Учебная демоверсия: до 20 сообщений в сутки.',elem_id='demo-usage')
                 with gr.Row(visible=False,elem_id='confirm-actions') as confirm_row:
                     confirm_btn=gr.Button('Подтвердить запись',variant='primary')
                     change_btn=gr.Button('Изменить данные')
@@ -166,13 +172,13 @@ def build_app():
                     cards=gr.HTML(catalog_cards())
         gr.HTML('<footer class="page-footer"><span>© 2026 IT Навигатор · Вместе к новым возможностям</span><span>'+html.escape(CATALOG['notice'])+'</span></footer>')
         queue=dict(concurrency_id='advisor',concurrency_limit=1,api_name=False,show_progress='hidden')
-        demo.load(restore,[browser],[browser,sid,chat,confirm_row,progress,message,submit,pick,compare,book],api_name=False,show_progress='hidden')
+        demo.load(restore,[browser],[browser,sid,visitor,chat,confirm_row,progress,usage,message,submit,pick,compare,book],api_name=False,show_progress='hidden')
         controls=[message,submit,pick,compare,book,confirm_btn,change_btn,cancel_btn,clear]
         def wire(component,text=None,enter=False):
             fn=capture if text is None else lambda history,text=text:capture(text,history)
             event=(component.submit if enter else component.click)(fn,[message,chat] if text is None else [chat],
                       [pending,chat]+controls,queue=False,api_name=False,show_progress='hidden',js=BUSY_JS)
-            result=event.success(answer,[pending,sid],[chat,confirm_row,progress],**queue)
+            result=event.success(answer,[pending,sid,visitor],[chat,confirm_row,progress,usage],**queue)
             result.success(enable_controls,[],controls,queue=False,api_name=False,show_progress='hidden',js=READY_JS)
             result.failure(enable_controls,[],controls,queue=False,api_name=False,show_progress='hidden',js=READY_JS)
         wire(submit)
@@ -180,7 +186,7 @@ def build_app():
         for button,text in [(pick,'Помогите подобрать курс'),(compare,'Хочу сравнить программы'),(book,'Хочу записаться'),
                             (confirm_btn,'Подтверждаю запись'),(change_btn,'Изменить данные'),(cancel_btn,'Отмена')]:
             wire(button,text)
-        clear.click(reset,[],[browser,sid,chat,confirm_row,progress,message],**queue)
+        clear.click(reset,[browser],[browser,sid,visitor,chat,confirm_row,progress,usage,message],**queue)
         for field in (direction,level,availability):
             field.input(catalog_cards,[direction,level,availability],[cards],api_name=False,show_progress='hidden')
     return demo.queue(max_size=32)
