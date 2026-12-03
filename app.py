@@ -147,7 +147,6 @@ def build_app():
                 chat=gr.Chatbot(value=[WELCOME],height=350,show_label=False,buttons=['copy'],elem_id='conversation',
                                 avatar_images=(None,str(ROOT/'assets/navigator.svg')),group_consecutive_messages=False)
                 progress=gr.HTML('',elem_id='progress')
-                usage=gr.Markdown('Учебная демоверсия: до 20 сообщений в сутки.',elem_id='demo-usage')
                 with gr.Row(visible=False,elem_id='confirm-actions') as confirm_row:
                     confirm_btn=gr.Button('Подтвердить запись',variant='primary')
                     change_btn=gr.Button('Изменить данные')
@@ -160,6 +159,7 @@ def build_app():
                     compare=gr.Button('Сравнить программы',interactive=False)
                     book=gr.Button('Хочу записаться',interactive=False)
                 gr.HTML('<div class="chat-bottom"><span>Отвечаем на вопросы и записываем прямо в чате</span><span>IT Навигатор</span></div>')
+                usage=gr.Markdown('Учебная демоверсия: до 20 сообщений в сутки.',elem_id='demo-usage')
                 with gr.Row(elem_id='reset-actions'):
                     clear=gr.Button('Новый диалог',elem_id='reset-button',scale=0,min_width=0)
             with gr.Column(scale=3,min_width=340,elem_id='sidebar'):
