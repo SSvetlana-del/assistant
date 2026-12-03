@@ -223,3 +223,24 @@ body .gradio-container {padding:0 clamp(16px,3vw,32px) 28px!important;}
 @media(max-width:600px){#reset-actions{padding-right:12px!important;padding-left:12px!important;}}
 
 .brand-mark svg,.agent-symbol svg {display:block;width:100%;height:100%;}
+
+/* Align the demo allowance with the composer and suggestion controls. */
+#demo-usage {
+ width:100%!important;
+ min-width:0!important;
+ box-sizing:border-box!important;
+ margin:0!important;
+ padding:10px 22px 0!important;
+ color:var(--muted)!important;
+ text-align:left!important;
+}
+#demo-usage p {
+ margin:0!important;
+ font-size:12px!important;
+ line-height:1.6!important;
+ color:var(--muted)!important;
+ overflow-wrap:anywhere;
+}
+@media(max-width:600px){
+ #demo-usage {padding-right:12px!important;padding-left:12px!important;}
+}
